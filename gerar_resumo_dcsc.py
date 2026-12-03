@@ -86,7 +86,7 @@ def main():
                             author="Dr. Reinaldo Haas", subject="Diagnóstico do radar meteorológico de Araranguá (SC)")
     s = []
     s += [P("Radar meteorológico de Araranguá", tit),
-          P("Diagnóstico dos dados, bloqueios do feixe e recomendações<br/>Resumo para a Defesa Civil de Santa Catarina — 21/11/2026<br/>Autor: Dr. Reinaldo Haas", sub),
+          P("Diagnóstico dos dados, bloqueios do feixe e recomendações<br/>Resumo para a Defesa Civil de Santa Catarina — 22/11/2026<br/>Autor: Dr. Reinaldo Haas", sub),
           Spacer(1, 10)]
 
     s += [P("1. Contexto", h1),
@@ -127,7 +127,15 @@ def main():
               "2,2 km</b> em volta do radar, onde todos os raios saem saturados em ~74 dBZ.",
               "<b>Atenuação em banda X e radome molhado.</b> Células fortes perto do radar apagam o que está atrás "
               "delas, em cunha. Com chuva sobre o radar (18 de 47 volumes analisados), o radome molhado reduz o "
-              "sinal em todas as direções. Por isso, em dias de chuva intensa, a imagem mostra só os núcleos fortes.",
+              "sinal em todas as direções. Em 20/11, das 11:06 às 11:57 UTC, o eco fixo do terreno a 349,5° "
+              "desapareceu além de 30 km enquanto chovia sobre o radar. Por isso, em dias de chuva intensa, a imagem "
+              "mostra só os núcleos fortes. Um revestimento hidrofóbico no radome, com limpeza periódica, reduz "
+              "essa perda; o radome não deve ser retirado.",
+              "<b>Não foi encontrada interferência de rádio.</b> Wi-Fi não interfere em banda X; as fontes possíveis "
+              "seriam radares de barco (9,3–9,5 GHz) e outros equipamentos de micro-ondas. Em 52 volumes, nenhum raio "
+              "tem a assinatura de interferência (eco contínuo até o fim do alcance, com potência constante). Como a "
+              "sensibilidade está baixa, uma interferência fraca ficaria abaixo do ruído; o teste definitivo é uma "
+              "varredura só de recepção, com o transmissor desligado.",
               "<b>Setor oeste bloqueado pela vegetação</b>, não pelo relevo: o topo do Morro dos Conventos (~69 m) e a "
               "colina a noroeste (~67 m) estão praticamente na mesma altitude do chão do radar (~68 m). A mata (10–17 m em 2012, mais "
               "alta hoje) e obstáculos a menos de 100 m da antena bloqueiam 70–90% do feixe de 0,5° e grande parte "
@@ -149,7 +157,7 @@ def main():
             "55–65 dBZ, sem a chuva estratiforme nem a frente de rajada. Faltaram volumes entre 08:21 e 08:57, "
             "justamente quando o núcleo entrava na cidade, e os 5 pluviômetros do Cemaden estavam sem dados. Não foi "
             "possível saber quanto choveu.")]),
-          figura(FIG / "laguna_20261120_refletividade.png", 11, "Refletividade (TH) do radar de Araranguá às 08:18 e "
+          figura(FIG / "laguna_20261120_refletividade.png", 9.5,"Refletividade (TH) do radar de Araranguá às 08:18 e "
                  "08:57 de 20/11/2026, a 0,5° e 1,4°. Não há volumes entre 08:21 e 08:57.")]
 
     s += [KeepTogether([P("Investigação dos raios sem eco: 19/11/2026, 17:16 UTC", ParagraphStyle("h3b", parent=h1, fontSize=10, spaceBefore=6)),
@@ -214,7 +222,9 @@ def main():
               "<b>Solicitar ao fabricante</b>: (a) alteração da PRF para 1200/900 Hz; (b) especificação de sensibilidade "
               "do equipamento (refletividade mínima a 1 km ou a 50 km) e teste de potência, compressão de pulso e "
               "ruído; (c) ativação do pulso de preenchimento da zona cega.",
-              "<b>Calibração</b>: varredura vertical para o ZDR e varredura do Sol para o azimute.",
+              "<b>Calibração</b>: varredura vertical para o ZDR, varredura do Sol para o azimute e varredura só de "
+              "recepção para descartar interferência.",
+              "<b>Radome</b>: verificar o estado do revestimento hidrofóbico, limpar e reaplicar conforme o fabricante.",
               "<b>Transmissão</b>: eliminar as lacunas de envio de volumes ao FTP.",
               "<b>Vistoria no local</b>: medir azimute e distância do farol, do poste e dos fios a partir da antena, "
               "e os obstáculos a menos de 300 m, para escolher onde reposicionar o reboque.",
