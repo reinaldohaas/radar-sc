@@ -188,7 +188,36 @@ Logo fora do entalhe os pontos se acumulam (até 3,5× o normal a ±2,8 m/s a 11
 
 Em 04/11 o vento era forte e pouca chuva tinha velocidade radial perto de zero, por isso o efeito total foi pequeno. Em chuva estratiforme com vento fraco, ou ao longo da linha de velocidade nula (perpendicular ao vento), a perda é maior e aparece como faixas radiais mais fracas ou vazias. Nas elevações ≥ 5,1°, onde quase não há clutter além dos primeiros quilômetros, o filtro só causa perda.
 
-**O que mudar:** filtrar só onde há clutter (mapa de clutter de céu claro ou decisão por ponto, CMD/GIP no Rainbow), desligar o filtro nas elevações ≥ 5,1° e publicar o dBuZ para comparação (já está no FTP). É o mesmo tipo de problema de Araranguá, mas muito menor: lá a PRF baixa fazia o entalhe cobrir a maior parte do intervalo de Nyquist e apagava 44% dos raios com chuva.
+### 5.1 O filtro está funcionando?
+
+Sim, mas está mal distribuído: atua demais onde não há clutter e de menos onde há.
+
+- **Está ligado e agindo.** O vazio na distribuição da velocidade em torno de 0 m/s (±2 a ±2,7 m/s, conforme a PRF), com pontos acumulados na borda, é a marca do filtro FFT, e aparece em todas as elevações.
+- **Onde atrapalha.** Em mais de 95% dos pontos não há relevo no feixe (seção 3.3): de 1,3° para cima, além dos primeiros 5 km, e a 0,5–0,9° fora dos setores com morros. Ali o filtro não tem clutter a remover e só retira chuva com velocidade perto de zero.
+- **Onde não remove tudo.** Nos morros a nordeste (5–40 km, a 0,5° e 0,9°) e nos primeiros 5 km sobra eco fixo em pelo menos metade dos volumes. Causas prováveis: clutter mais forte que a supressão configurada; vegetação balançando com o vento forte de 04/11, o que dá ao eco do chão velocidade diferente de zero e espectro largo, fora do entalhe; e, junto ao radar, eco do chão recebido pelos lóbulos laterais da antena.
+- **Onde parece funcionar.** A sul e a noroeste, a 0,5°, o SRTM prevê terreno na borda do feixe e não sobra eco fixo: ou o filtro o remove, ou o eco é fraco demais para aparecer.
+- **O que ainda não se sabe.** Quanto clutter existia antes do filtro: os dados usados não têm a refletividade sem filtro (dBuZ). Alguns volumes com dBZ e dBuZ, de céu claro e de chuva fraca, permitem medir a remoção ponto a ponto.
+
+Por isso a proposta não é ligar ou desligar o filtro, mas **concentrá-lo**: mais forte nos morros a nordeste e junto ao radar, onde há clutter, e desligado no resto, onde só causa perda de chuva. Enquanto isso, o eco fixo restante tem RhoHV baixo e é removido pelo usuário com uma máscara de RhoHV ≥ 0,85–0,9.
+
+### 5.2 Como o relevo e a superfície de 1 m do SIGSC melhoram o filtro
+
+O SRTM, de 30 m, já delimita os setores e explica 76–87% do eco fixo a nordeste (seção 3.3), mas não vê o que está junto ao radar. O MDT e o MDS de 1 m do SIGSC incluem prédios, torres, árvores e bordas de mata, e permitem:
+
+- explicar o eco fixo dos primeiros 5 km, hoje sem explicação pelo SRTM, e marcar ponto a ponto onde o filtro deve atuar perto da antena;
+- localizar com precisão as encostas e bordas de mata que o feixe atinge a nordeste, incluindo a vegetação que balança com o vento e escapa do filtro, que pode receber filtragem mais forte;
+- identificar o obstáculo de 336–337° (seção 3.1);
+- chegar a um mapa de clutter por elevação, azimute e distância, conferido com o eco fixo observado, que diz onde ligar o filtro e com que intensidade.
+
+O mesmo cálculo, feito para Araranguá, identificou a mata e os obstáculos do Morro dos Conventos. As folhas necessárias (cerca de 5 km em volta do radar e o setor nordeste até ~40 km, na folha SG-22-Y) não estão na cópia local do SIGSC; o download exige login no portal.
+
+### 5.3 O que mudar
+
+- **Mapa de clutter do Rainbow** (recomendado): gerado pelo operador em céu claro e conferido pela UFSC com o cálculo do SIGSC.
+- **Por setores**, enquanto o mapa não fica pronto: filtro a 0,5° até ~60 km, de 0,9° a 2,4° até ~20 km e desligado nas demais elevações.
+- **Verificação**: comparar dBZ e dBuZ (o FTP já publica os dois) em dias de céu claro e de chuva fraca, antes e depois da mudança.
+
+É o mesmo tipo de problema de Araranguá, mas muito menor: lá a PRF baixa fazia o entalhe cobrir a maior parte do intervalo de Nyquist e apagava 44% dos raios com chuva.
 
 ## 6. Velocidade radial
 
@@ -224,7 +253,7 @@ Largura espectral em chuva: mediana de 1,1–1,6 m/s, percentil 90 de 2,9–3,6 
 
 ## 8. O que mudar, por prioridade
 
-1. **Filtro de clutter (média):** aplicar o filtro só onde há clutter, com mapa de clutter de céu claro ou decisão por ponto, e desligá-lo nas elevações ≥ 5,1°. Mudança de configuração, sem custo.
+1. **Filtro de clutter (média):** concentrar o filtro onde há clutter (morros a nordeste e primeiros 5 km), com mapa de clutter de céu claro conferido com o cálculo do SIGSC de 1 m, e desligá-lo no resto; até lá, filtro por setores (seção 5.3). Mudança de configuração, sem custo.
 2. **Velocidade (média):** dual-PRF 800/600 Hz em 5,1° e 6,4°; rever com o fabricante os parâmetros da correção de erros de dual-PRF.
 3. **ZDR (média-baixa):** varredura vertical de calibração para cada largura de pulso, repetida periodicamente (por exemplo, após cada manutenção e a cada estação). Conferir se a diferença de ~0,2 dB entre pulsos desaparece.
 4. **Clutter residual (baixa):** resolvido pelo item 1, se o mapa de clutter for feito.
