@@ -10,7 +10,7 @@ Versão 1, 10/12/2026.
 
 Relevo: SRTM (tiles Terrarium, ~30 m) até 160 km. O MDT de 1 m do SIGSC não está disponível localmente para a região de Chapecó (folha SG-22-Y-C-III-2).
 
-Scripts: `diagnostico_chapeco.py` e `diagnostico_chapeco_2.py` (estatísticas dos 31 volumes), `bloqueio_chapeco.py` (feixe × relevo) e `figuras_relatorio_chapeco.py` (figuras), no repositório `radar-sc`.
+Scripts: `diagnostico_chapeco.py` e `diagnostico_chapeco_2.py` (estatísticas dos 31 volumes), `bloqueio_chapeco.py` (feixe × relevo), `visibilidade_chapeco.py` (terreno no feixe × eco fixo) e `figuras_relatorio_chapeco.py` (figuras), no repositório `radar-sc`.
 
 ## Resumo
 
@@ -95,6 +95,31 @@ Fração dos 31 volumes com eco de RhoHV < 0,8 (não meteorológico) a 0,5°, j�
 ![Clutter persistente](figuras/chp_clutter.png)
 
 O clutter residual se concentra a nordeste e leste, de 5 a 30 km, nos morros em direção a Xanxerê, e nos primeiros quilômetros em volta do radar. De 5 a 20 km, 4% dos pontos têm eco não meteorológico em pelo menos 80% dos volumes; além de 60 km, nenhum. É pouco, mas o filtro, que age em todo lugar (seção 5), não remove esses ecos fixos por completo: um mapa de clutter resolveria as duas coisas. Para o usuário, a máscara de RhoHV ≥ 0,85–0,9 elimina quase todo esse eco.
+
+### 3.3 De onde vem o eco fixo: mapa de visibilidade com o SRTM
+
+Para cada elevação e azimute, o feixe foi traçado sobre o SRTM. Um ponto do terreno é candidato a clutter quando é visível da antena (nenhum terreno anterior, no mesmo azimute, está mais alto em ângulo) e está dentro do feixe: elevação aparente maior que a elevação da antena menos 0,5° (lóbulo principal) ou menos 1,0° (borda do feixe). O resultado foi comparado com o eco fixo observado (RhoHV < 0,8 em pelo menos metade dos 31 volumes), com tolerância de 1° e 250 m.
+
+![Terreno no feixe (SRTM) e eco fixo observado](figuras/chp_visibilidade.png)
+
+| Elevação | Distância | Pontos com eco fixo | Explicados pelo SRTM | Pontos com terreno previsto no feixe | Com eco fixo depois do filtro |
+|---|---|---|---|---|---|
+| 0,5° | 0–5 km | 1827 | 1% | 4 | — |
+| 0,5° | 5–20 km | 1888 | 76% | 998 | 88% |
+| 0,5° | 20–60 km | 1035 | 87% | 3013 | 26% |
+| 0,9° | 0–5 km | 1723 | 0% | 0 | — |
+| 0,9° | 5–20 km | 517 | 35% | 224 | 75% |
+| 0,9° | 20–60 km | 262 | 82% | 512 | 69% |
+| 1,3° | 0–60 km | 1833 (1553 até 5 km) | 0% | 0 | — |
+| 2,4° | 0–60 km | 1347 (1224 até 5 km) | 0% | 0 | — |
+
+O que o mapa mostra:
+- **Morros a nordeste (5–40 km, para Xanxerê), a 0,5° e 0,9°:** o SRTM explica 76–87% do eco fixo. É relevo que o feixe atinge e que passa pelo filtro atual; ali o filtro precisa ser mantido e, com mapa de clutter, pode ser mais forte.
+- **Primeiros 5 km, em todas as elevações:** o eco fixo não é explicado pelo SRTM (0–1%). Vem de alvos que o modelo de 30 m não contém (prédios, torres, árvores e a vegetação em volta do radar) e dos lóbulos laterais da antena, que perto do radar recebem eco forte do chão. É aqui que o MDS de 1 m do SIGSC faz diferença.
+- **Sul e noroeste a 0,5° (30–60 km):** o SRTM prevê terreno na borda do feixe, nas encostas dos vales do Uruguai e de seus afluentes, mas não há eco fixo depois do filtro. Ou o filtro remove esse eco, ou a borda do feixe é fraca demais para ele aparecer; só o dBuZ (sem filtro) permite distinguir.
+- **De 1,3° para cima:** nenhum terreno no feixe além dos primeiros quilômetros. O filtro nessas elevações só tira chuva, exceto perto do radar.
+
+Isso confirma a aplicação por setores sugerida na seção 5 e dá a base do mapa de clutter: filtro a 0,5° nos morros a nordeste e nas encostas ao sul e noroeste até ~60 km, a 0,9° a nordeste até ~40 km, e em todas as elevações baixas nos primeiros ~5 km. O contorno fino perto do radar deve vir do MDS do SIGSC.
 
 ## 4. Polarimetria
 
