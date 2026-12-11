@@ -96,12 +96,39 @@ def main():
           figura(FIG / "chp_visibilidade.png", 14.5, "Terreno no feixe calculado com o SRTM × eco fixo observado, "
                  "até 60 km, a 0,5°, 0,9°, 1,3° e 2,4°. Vermelho escuro: eco fixo onde o relevo explica; azul: eco "
                  "fixo sem relevo previsto (junto ao radar); laranja: terreno previsto sem eco fixo depois do filtro."),
-          P("<b>O que a UFSC pode calcular com o SIGSC.</b> O cálculo com o SRTM já delimita os setores. Com o modelo "
-            "de terreno (MDT) e o modelo de superfície (MDS) de 1 m do SIGSC perto do radar, que incluem prédios, "
-            "torres e vegetação, é possível explicar também o eco dos primeiros quilômetros e chegar a um <b>mapa de "
-            "clutter por elevação, azimute e distância</b>, conferido com o eco fixo observado, que indica exatamente "
-            "onde o filtro deve ficar ligado. O mesmo cálculo, feito para Araranguá, identificou a mata e os "
-            "obstáculos do Morro dos Conventos."),
+          P("<b>O filtro está funcionando?</b> Sim, mas está mal distribuído: atua demais onde não há clutter e de "
+            "menos onde há."),
+          lista([
+              "<b>Está ligado e agindo:</b> a velocidade da chuva tem um vazio em torno de 0 m/s (±2 a ±2,7 m/s), "
+              "com pontos acumulados na borda, que é a marca do filtro em todas as elevações.",
+              "<b>Onde atrapalha:</b> em mais de 95% dos pontos não há relevo no feixe (de 1,3° para cima, além dos "
+              "primeiros 5 km); ali o filtro não tem clutter a remover e só retira chuva com velocidade perto de zero.",
+              "<b>Onde não remove tudo:</b> nos morros a nordeste e nos primeiros 5 km sobra eco fixo. Causas "
+              "prováveis: clutter mais forte que a supressão configurada; vegetação balançando com o vento forte de "
+              "04/11, que dá ao eco do chão uma velocidade diferente de zero e escapa do filtro; e, junto ao radar, "
+              "eco do chão recebido pelos lóbulos laterais da antena.",
+              "<b>Onde parece funcionar:</b> a sul e a noroeste o relevo prevê terreno na borda do feixe e não sobra "
+              "eco fixo.",
+              "<b>O que ainda não se sabe:</b> quanto clutter existia antes do filtro, porque os dados usados não têm "
+              "a refletividade sem filtro (dBuZ). Alguns volumes com dBZ e dBuZ permitem medir isso diretamente.",
+          ]),
+          P("Por isso a proposta não é ligar ou desligar o filtro, mas <b>concentrá-lo</b>: mais forte nos morros a "
+            "nordeste e junto ao radar, onde há clutter, e desligado no resto, onde só causa perda de chuva. "
+            "Enquanto isso, quem usa os dados remove o eco fixo restante com uma máscara de RhoHV ≥ 0,85–0,9."),
+          P("<b>O que o relevo e a superfície de 1 m do SIGSC acrescentam.</b> O SRTM, de 30 m, já delimita os setores "
+            "e explica 76–87% do eco fixo a nordeste, mas não vê o que está junto ao radar. O modelo de terreno (MDT) "
+            "e o modelo de superfície (MDS) de 1 m do SIGSC incluem prédios, torres, árvores e bordas de mata, e "
+            "permitem melhorar ainda mais o filtro:"),
+          lista([
+              "explicar o eco fixo dos primeiros 5 km, hoje sem explicação pelo SRTM, e marcar ponto a ponto onde "
+              "o filtro deve atuar perto da antena;",
+              "localizar com precisão as encostas e bordas de mata que o feixe atinge a nordeste, incluindo a "
+              "vegetação que balança com o vento e escapa do filtro, que pode receber filtragem mais forte;",
+              "identificar o obstáculo de 336–337°;",
+              "chegar a um <b>mapa de clutter por elevação, azimute e distância</b>, conferido com o eco fixo "
+              "observado, que indica exatamente onde ligar o filtro e com que intensidade.",
+          ]),
+          P("O mesmo cálculo, feito para Araranguá, identificou a mata e os obstáculos do Morro dos Conventos."),
           P("<b>Como aplicar no radar.</b>"),
           lista([
               "<b>Mapa de clutter do Rainbow</b> (opção recomendada): o operador gera o mapa em céu claro, e a UFSC o "
