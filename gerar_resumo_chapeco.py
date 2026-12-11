@@ -79,14 +79,29 @@ def main():
             "fracos. Mas o eco fixo que existe é pouco e localizado: a 0,5°, até ~40 km, sobretudo nos morros a "
             "nordeste (direção de Xanxerê); de 0,9° a 2,4°, só nos primeiros ~5 km; acima disso e mais longe, "
             "nenhum. <b>Em mais de 95% dos pontos o filtro atua onde não há clutter.</b>"),
-          figura(FIG / "chp_clutter.png", 9.5, "Eco fixo que permanece depois do filtro, a 0,5°, até 40 km: fração "
-                 "dos 31 volumes com eco não meteorológico. Concentra-se a nordeste e junto ao radar."),
-          P("<b>O que a UFSC pode calcular.</b> Com o modelo de terreno (MDT) e o modelo de superfície (MDS) de 1 m "
-            "do SIGSC perto do radar, que incluem prédios, torres e vegetação, e o SRTM mais longe, é possível "
-            "traçar o feixe de cada elevação em cada azimute e marcar os trechos em que ele toca o terreno, a mata "
-            "ou construções. O resultado é um <b>mapa de clutter por elevação, azimute e distância</b>, conferido "
-            "com o eco fixo observado nos volumes, que indica exatamente onde o filtro deve ficar ligado. O mesmo "
-            "cálculo, feito para Araranguá, identificou a mata e os obstáculos do Morro dos Conventos."),
+          P("<b>Primeiro cálculo, com o SRTM (relevo de 30 m).</b> O feixe de cada elevação foi traçado sobre o "
+            "relevo, marcando onde ele atinge terreno visível da antena, e o resultado foi comparado com o eco fixo "
+            "observado (pontos com eco não meteorológico em pelo menos metade dos 31 volumes):"),
+          tabela([
+              ["Onde", "Eco fixo explicado pelo relevo", "Conclusão"],
+              ["Morros a nordeste (Xanxerê), 5–60 km, a 0,5° e 0,9°", "76–87%",
+               "relevo atingido pelo feixe; o filtro deve ficar ligado ali"],
+              ["Primeiros 5 km, todas as elevações baixas", "0–1%",
+               "prédios, torres, vegetação e lóbulos laterais da antena, que o SRTM não contém: precisa do SIGSC"],
+              ["Sul e noroeste, 30–60 km, a 0,5°", "terreno previsto, sem eco fixo",
+               "borda do feixe nas encostas dos vales; verificar com o dBuZ"],
+              ["1,3° e acima, além de 5 km", "não há terreno no feixe", "o filtro só retira chuva; pode ser desligado"],
+          ], [5.2 * cm, 3.6 * cm, 8.2 * cm]),
+          Spacer(1, 6),
+          figura(FIG / "chp_visibilidade.png", 14.5, "Terreno no feixe calculado com o SRTM × eco fixo observado, "
+                 "até 60 km, a 0,5°, 0,9°, 1,3° e 2,4°. Vermelho escuro: eco fixo onde o relevo explica; azul: eco "
+                 "fixo sem relevo previsto (junto ao radar); laranja: terreno previsto sem eco fixo depois do filtro."),
+          P("<b>O que a UFSC pode calcular com o SIGSC.</b> O cálculo com o SRTM já delimita os setores. Com o modelo "
+            "de terreno (MDT) e o modelo de superfície (MDS) de 1 m do SIGSC perto do radar, que incluem prédios, "
+            "torres e vegetação, é possível explicar também o eco dos primeiros quilômetros e chegar a um <b>mapa de "
+            "clutter por elevação, azimute e distância</b>, conferido com o eco fixo observado, que indica exatamente "
+            "onde o filtro deve ficar ligado. O mesmo cálculo, feito para Araranguá, identificou a mata e os "
+            "obstáculos do Morro dos Conventos."),
           P("<b>Como aplicar no radar.</b>"),
           lista([
               "<b>Mapa de clutter do Rainbow</b> (opção recomendada): o operador gera o mapa em céu claro, e a UFSC o "
