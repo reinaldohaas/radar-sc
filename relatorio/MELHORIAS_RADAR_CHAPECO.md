@@ -24,7 +24,7 @@ O diagnóstico de 10/12 mostrou que o radar de Chapecó está em bom estado. As 
 
 **Situação.** O FTP da SDC apaga os volumes depois de cerca de 3 dias. A página radar-sc guarda apenas imagens PNG da elevação de 0,5°.
 
-**Consequência.** No vendaval de 20/11/2026 em Chapecó, com rajada de 38,5 m/s (138,6 km/h) na estação do INMET e indícios de microexplosão em Linha Baronesa da Limeira (Relatório Técnico nº 1026/2026 da Defesa Civil de Chapecó), os volumes já tinham sido apagados quando o pedido de análise foi feito. Restam só as imagens de 0,5° da página, de 06:18 às 14:12 UTC, e a tempestade passou por volta das 15 UTC. Por isso não é possível verificar se houve BWER ou rotação nesse dia.
+**Consequência.** No vendaval de 20/11/2026 em Chapecó, com rajada de 38,5 m/s (138,6 km/h) na estação do INMET e indícios de microexplosão em Linha Baronesa da Limeira (Relatório Técnico nº 1026/2026 da Defesa Civil de Chapecó), os volumes já tinham sido apagados quando o pedido de análise foi feito. Restam imagens prontas: as de 0,5° da página radar-sc, de 06:18 às 14:12 UTC, anteriores à tempestade, que passou por volta das 15 UTC; e as do site radarsc da Defesa Civil (CAPPI de 2 km, CAPPI de 3 km e PPI, a cada 6 min), que cobrem a passagem. Essas imagens mostram a refletividade, mas não têm a velocidade radial nem todas as elevações. Por isso não é possível verificar se houve BWER ou rotação nesse dia.
 
 **Proposta.** Guardar todos os volumes por pelo menos 60 dias e, por tempo indeterminado, os dias com ocorrência registrada no S2iD.
 
