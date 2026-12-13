@@ -77,7 +77,6 @@ O FTP já publica dBuZ (refletividade sem filtro) e ΦDP/uPhiDP, mas a página r
 | Possíveis detritos | RhoHV < 0,85 com Z ≥ 45 dBZ junto da rotação |
 | Divergência forte (possível explosão descendente) | ΔV radial ≥ 30 m/s a 0,5° |
 | Granizo provável no chão | MESH ≥ 15 mm onde há sinal de granizo perto do solo (Z ≥ 55 dBZ e HDR > 10 dB) |
-| Chuva acumulada | estimada por KDP e por Z |
 | Deslocamento | seta de 30 min, por correlação da refletividade entre volumes seguidos |
 | Chegada prevista | hora em que a área severa chega a cada cidade, até 60 min, supondo velocidade e forma constantes |
 
@@ -85,9 +84,9 @@ Uma lista ao lado do mapa descreve as assinaturas em texto, com a localização 
 
 **Teste com 04/11/2026** (protótipo):
 
-- **Chegada prevista.** No volume das 10:12, o produto previu a chegada a Chapecó às 10:22; no das 10:18, às 10:28. O evento foi às ~10:30: aviso com 12 a 18 min de antecedência.
-- **Xanxerê.** O tornado confirmado pela Defesa Civil às 10:48 só apareceu como "atingindo agora" no volume das 10:42. A rotação ali (ΔV de 22–33 m/s) ficou abaixo do limiar de 40 m/s. Um nível de rotação mais fraca (≥ 25 m/s em 2 elevações, com CC baixo) está em avaliação.
-- **Falso alarme.** Entre 10:24 e 10:36 o produto previu um segundo impacto em Chapecó, que não aconteceu.
+- **Chegada prevista a Chapecó.** O evento foi às ~10:30. Do volume das 10:00 ao das 10:24, o produto previu a chegada entre 10:28 e 10:36; às 10:12, com 18 min de antecedência, previu 10:30. A primeira previsão, às 9:48, foi de 10:42. A antecedência útil é menor, porque o horário é o do início do volume, que leva ~5 min, mais o tempo de transferência e de cálculo.
+- **Chegada prevista a Xanxerê.** A Defesa Civil confirmou um tornado às 10:48. A chegada da área severa foi prevista para 10:54 no volume das 10:12, para 10:52 nos das 10:18 e 10:24 e para 10:46 no das 10:30; nos das 10:36 e 10:42 a previsão falhou. O produto previu a chegada da tempestade, não o tornado: a rotação ali (ΔV de 22–33 m/s) ficou abaixo do limiar de 40 m/s, e um limiar mais baixo daria alarmes falsos, porque nessa faixa o cisalhamento anticiclônico é quase tão frequente quanto o ciclônico.
+- **Falsos alarmes.** Na primeira versão, a chuva estratiforme atrás da linha gerava previsões de um segundo impacto em Chapecó. Exigir eco de 40 dBZ entre 5 e 9 km acima do radar eliminou a maior parte; restam três volumes, entre 10:54 e 11:24, com uma chegada prevista que não ocorreu (rajada de 10,6 m/s no INMET na hora seguinte).
 - **Rotação.** Possível rotação forte perto do aeroporto às 10:30 local (13:30 UTC), com pontos de CC baixo.
 
 **Limitações conhecidas:**

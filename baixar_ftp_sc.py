@@ -3,6 +3,8 @@
 
 Para cada radar do FTP, baixa os volumes da janela, desenha o PPI de refletividade da elevação mais baixa e grava
 recentes/<sigla>/ppi/AAAAMMDD_HHMMSS.png com quadros.csv. No fim, atualiza index.html.
+Chapecó é exceção: no lugar do PPI, baixa dBZ, V, RhoHV, ZDR e KDP e desenha o produto BBB (produto_bbb.py) em
+recentes/chp/bbb. São ~5 arquivos por volume em vez de 1; só os volumes ainda sem imagem são baixados.
   /<SIGLA>/VOL   Rainbow5, AAAAMMDDHHMMSS00dBZ.vol      (Chapecó)
   /<SIGLA>/HDF5  ODIM_H5, ...-PPIVol-AAAAMMDD-HHMMSS-0000.hdf  (Araranguá, Joinville)
 
@@ -178,6 +180,62 @@ def baixar(ftp, sigla, sub, nome):
     return destino
 
 
+def quadros_bbb(ftp, sigla, sub, inicio, fim, refazer=False):
+    """Produto BBB de cada volume completo da janela, em recentes/<sigla>/bbb. Sem volume na janela, nada é apagado."""
+    import produto_bbb as bbb
+    rx, grupos = re.compile(rf"^(\d{{14}})\d{{2}}({'|'.join(bbb.VARS)})\.vol$"), {}
+    for caminho in ftp.nlst(f"/{sigla}/{sub}"):
+        nome = caminho.rsplit("/", 1)[-1]
+        m = rx.match(nome)
+        if m:
+            grupos.setdefault(datetime.strptime(m.group(1), "%Y%m%d%H%M%S"), {})[m.group(2)] = nome
+    completos = sorted(t for t, g in grupos.items() if len(g) == len(bbb.VARS) and t <= fim)   # o último pode estar chegando
+    alvos = [t for t in completos if t >= inicio]
+    if not alvos:
+        print(f"{sigla}: nenhum volume completo na janela; imagens mantidas")
+        return
+    pasta = AQUI / "recentes" / sigla.lower() / "bbb"
+    pasta.mkdir(parents=True, exist_ok=True)
+    png = lambda t: pasta / f"{t:%Y%m%d_%H%M%S}.png"
+    novos = {t for t in alvos if refazer or not png(t).exists()}
+    estado = None
+    for i, t in enumerate(completos):
+        # o volume anterior a um novo também é lido (sem desenhar): dá o deslocamento e a persistência da rotação
+        if t not in novos and not (i + 1 < len(completos) and completos[i + 1] in novos):
+            continue
+        arqs = {}
+        try:
+            arqs = {v: baixar(ftp, sigla, sub, n) for v, n in grupos[t].items()}
+            parcial = png(t).with_suffix(".parcial.png")
+            estado = bbb.quadro(arqs, t, estado, parcial if t in novos else None)
+            if t in novos:
+                parcial.replace(png(t))
+                print(f"  {sigla} BBB {t:%d/%m %H:%M} UTC", flush=True)
+        except Exception as e:  # um volume ruim não interrompe os outros
+            print(f"  ! {sigla} BBB {t:%d/%m %H:%M}: {e}")
+            estado = None
+        finally:
+            if t != completos[-1]:     # o último fica para a próxima execução
+                for a in arqs.values():
+                    a.unlink(missing_ok=True)
+    feitos = [t for t in alvos if png(t).exists()]
+    if not feitos:
+        return
+    with open(pasta / "quadros.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["data_utc", "arquivo"])
+        w.writerows([f"{t:%Y-%m-%d %H:%M:%S}", png(t).name] for t in feitos)
+    manter = {png(t).name for t in feitos}
+    for velho in pasta.glob("*.png"):
+        if velho.name not in manter:
+            velho.unlink()
+    (pasta / "nota.txt").unlink(missing_ok=True)      # aviso de que os quadros eram um exemplo
+    for velho in (CACHE / sigla).glob("*.vol*"):
+        if not velho.name.startswith(f"{completos[-1]:%Y%m%d%H%M%S}"):
+            velho.unlink()
+    print(f"{sigla}: {len(feitos)} imagens do BBB")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--horas", type=float, default=6)
@@ -217,6 +275,9 @@ def main():
 
         from desenhar_ppi import desenhar  # matplotlib só quando for desenhar
         for s, sub in radares:
+            if (s.upper(), sub) == ("CHP", "VOL"):
+                quadros_bbb(ftp, s, sub, inicio, agora, a.refazer)
+                continue
             alvos = volumes(ftp, s, sub, inicio, agora)
             pasta = AQUI / "recentes" / s.lower() / "ppi"
             pasta.mkdir(parents=True, exist_ok=True)

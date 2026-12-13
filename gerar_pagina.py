@@ -14,7 +14,11 @@ AQUI = Path(__file__).resolve().parent
 LOCAL = timedelta(hours=-3)
 NOMES = {"chp": "Chapecó (Defesa Civil SC)", "lon": "Lontras (Defesa Civil SC)", "ara": "Araranguá (Defesa Civil SC)",
          "mi": "Morro da Igreja, Urubici (DECEA)", "sg": "Santiago (DECEA)", "ct": "Curitiba (DECEA)"}
-PRODUTOS = {"ppi": "refletividade, elevação mais baixa", "maxcappi": "MaxCAPPI"}
+PRODUTOS = {"bbb": "tempo severo e chegada prevista", "ppi": "refletividade, elevação mais baixa", "maxcappi": "MaxCAPPI"}
+
+
+BBB_TEXTO = ("Produto experimental da UFSC. As assinaturas são possíveis, calculadas automaticamente, e não são aviso; "
+             "os avisos são da Defesa Civil. A chegada supõe que a tempestade mantém velocidade e forma.")
 
 
 def rotulo(texto):
@@ -23,19 +27,25 @@ def rotulo(texto):
 
 
 def lacos():
-    itens = []
+    itens, com_bbb = [], set()      # "bbb" vem antes de "ppi" na ordem e o substitui
     for q in sorted((AQUI / "recentes").glob("*/*/quadros.csv")):
         with open(q, encoding="utf-8") as f:
             linhas = [r for r in csv.DictReader(f) if (q.parent / r["arquivo"]).exists()]
         if not linhas:
             continue
         area, produto = q.parent.parent.name, q.parent.name
+        if produto == "bbb":
+            com_bbb.add(area)
+        elif produto == "ppi" and area in com_bbb:
+            continue
+        nota = q.parent / "nota.txt"
         itens.append({
+            "largo": produto == "bbb", "nota": nota.read_text(encoding="utf-8").strip() if nota.exists() else "",
             "titulo": f"{NOMES.get(area, area)} · {PRODUTOS.get(produto, produto)}",
             "quadros": [{"src": (q.parent / r["arquivo"]).relative_to(AQUI).as_posix(), "rotulo": rotulo(r["data_utc"])}
                         for r in linhas],
         })
-    return itens
+    return sorted(itens, key=lambda i: not i["largo"])
 
 
 def cartao(it):
@@ -46,13 +56,15 @@ def cartao(it):
                 f'<figcaption><h2>{e(it["titulo"])}</h2></figcaption></figure>')
     ultimo = q[-1]
     dados = e(json.dumps(q, ensure_ascii=False), quote=True)
-    return (f'<figure class="cartao laco" data-quadros="{dados}">'
+    return (f'<figure class="cartao laco{" largo" if it["largo"] else ""}" data-quadros="{dados}">'
             f'<div class="quadro"><img src="{e(ultimo["src"])}" alt="{e(it["titulo"])}"></div>'
             f'<div class="controles"><button type="button" class="tocar" aria-label="Tocar">▶</button>'
             f'<input type="range" min="0" max="{len(q) - 1}" value="{len(q) - 1}" aria-label="Quadro">'
             f'<select aria-label="Velocidade"><option value="900">lento</option><option value="450" selected>normal</option>'
             f'<option value="180">rápido</option></select><output>{e(ultimo["rotulo"])}</output></div>'
-            f'<figcaption><h2>{e(it["titulo"])}</h2><p>{len(q)} quadro{'s' if len(q) > 1 else ''}, de {e(q[0]["rotulo"])} a {e(ultimo["rotulo"])}.</p>'
+            f'<figcaption><h2>{e(it["titulo"])}</h2><p>{len(q)} quadro{'s' if len(q) > 1 else ''}, de {e(q[0]["rotulo"])} a {e(ultimo["rotulo"])}.'
+            f' <a class="abrir" href="{e(ultimo["src"])}" target="_blank" rel="noopener">Abrir a imagem deste quadro</a></p>'
+            + (f'<p>{BBB_TEXTO}</p>' if it["largo"] else "") + (f'<p class="nota">{e(it["nota"])}</p>' if it["nota"] else "") +
             f'</figcaption></figure>')
 
 
@@ -87,6 +99,10 @@ h1 {{ margin: 0 0 6px; font-size: clamp(1.5rem, 4vw, 2.1rem); }}
 header p {{ margin: 0; color: var(--suave); }}
 main {{ display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); padding-bottom: 40px; }}
 .cartao {{ margin: 0; background: var(--superficie); border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; }}
+.largo {{ grid-column: 1 / -1; }}
+.largo .quadro {{ background: #fff; }}
+.nota {{ margin-top: 6px !important; font-weight: 600; color: var(--texto) !important; }}
+a {{ color: var(--destaque); }}
 .quadro {{ background: var(--quadro); display: flex; justify-content: center; cursor: pointer; }}
 .quadro img {{ display: block; max-width: 100%; max-height: 75vh; height: auto; }}
 .controles {{ display: flex; gap: 10px; align-items: center; padding: 10px 14px 0; flex-wrap: wrap; }}
@@ -112,9 +128,9 @@ footer {{ max-width: 1200px; margin: 0 auto; padding: 16px 16px 32px; color: var
 <script>
 document.querySelectorAll('.laco').forEach(fig => {{
   const q = JSON.parse(fig.dataset.quadros), img = fig.querySelector('img'), faixa = fig.querySelector('input'),
-        botao = fig.querySelector('.tocar'), vel = fig.querySelector('select'), rot = fig.querySelector('output');
+        botao = fig.querySelector('.tocar'), vel = fig.querySelector('select'), rot = fig.querySelector('output'), abrir = fig.querySelector('.abrir');
   let i = q.length - 1, timer = null;
-  const mostrar = n => {{ i = (n + q.length) % q.length; img.src = q[i].src; faixa.value = i; rot.textContent = q[i].rotulo;
+  const mostrar = n => {{ i = (n + q.length) % q.length; img.src = abrir.href = q[i].src; faixa.value = i; rot.textContent = q[i].rotulo;
     new Image().src = q[(i + 1) % q.length].src; }};
   const parar = () => {{ clearInterval(timer); timer = null; botao.textContent = '▶'; botao.setAttribute('aria-label', 'Tocar'); }};
   const tocar = () => {{ parar(); timer = setInterval(() => mostrar(i + 1), +vel.value); botao.textContent = '❚❚';

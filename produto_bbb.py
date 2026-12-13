@@ -73,6 +73,7 @@ CIDADES = {"Chapecó": (-27.10, -52.62, True), "Xanxerê": (-26.88, -52.40, True
            "Quilombo": (-26.73, -52.72, False), "São Carlos": (-27.08, -53.00, False), "Nonoai": (-27.36, -52.77, False),
            "Faxinal dos Guedes": (-26.85, -52.26, False), "Itá": (-27.29, -52.32, False), "Aeroporto de Chapecó": (-27.134, -52.650, False)}
 MOV_CAIXA, MOV_BUSCA, MOV_CORR = 80.0, 25.0, 0.3   # caixa (km) e deslocamento máximo (km) da correlação; correlação mínima
+CONV_Z, CONV_H, CONV_KM = 40.0, (5.0, 9.0), 5.0      # convecção: Z >= 40 dBZ entre 5 e 9 km acima do radar, a até 5 km do ponto
 PREV_MIN, SEV_AREA = 60, 20.0                       # horizonte da chegada prevista (min) e área mínima da área severa (km²)
 EST_INMET = (-52.6358, -27.0853)   # estação automática do INMET em Chapecó (A895), para conferir a chuva
 RUMOS = ["N", "NNE", "NE", "ENE", "L", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"]
@@ -379,6 +380,11 @@ def areas_severas(rastro, rot_g, div_g, zmax):
     provável no chão ou a até 4 km de rotação ou divergência. O vento forte da região estratiforme atrás da linha fica
     de fora: ele cobre milhares de km² e não diz onde está a frente que vai chegar."""
     nucleo = ndimage.binary_closing(np.nan_to_num(zmax) >= 45, iterations=2)
+    if "alto" in rastro:
+        # a banda brilhante (~4 km acima do radar) passa de 45 dBZ na chuva estratiforme: exige eco forte acima dela.
+        # A menos de 15 km o radar não alcança essa altura.
+        conv = ndimage.binary_opening(np.nan_to_num(rastro["alto"]) >= CONV_Z)
+        nucleo &= (ndimage.distance_transform_edt(~conv) * GRADE_KM <= CONV_KM) | (_GR < 15)
     m = ndimage.maximum_filter(np.nan_to_num(rastro["ven"]), size=5) >= VEN_V
     m = ndimage.binary_closing(m & nucleo, iterations=3)
     # núcleos >= 55 dBZ: onde o feixe é quase perpendicular ao deslocamento, o radar não vê o vento, mas vê o núcleo
@@ -440,8 +446,10 @@ def analisar(fatias, anterior, alt0):
     n = int(2 * ALC_KM / GRADE_KM)
     zmax = np.full((n, n), np.nan, "f4")
     g_rot, g_ven, g_div = (np.full((n, n), np.nan, "f4") for _ in range(3))
+    alto = np.full((n, n), np.nan, "f4")
     for f in fatias:
         acumular(zmax, f, f["dBZ"], f["dBZ"] >= NIVEIS[0])
+        acumular(alto, f, f["dBZ"], (f["dBZ"] >= 30) & (f["h"] >= CONV_H[0]) & (f["h"] <= CONV_H[1]))
     rots, vens, divs = [], [], []
     for i, f in enumerate(fatias[:ELEV_BAIXAS]):
         V = np.where(f["dBZ"] >= 10, f["V"], np.nan)
@@ -480,7 +488,7 @@ def analisar(fatias, anterior, alt0):
     g_chu = amostrar(fatias[0], chuva_taxa(fatias[0]))
     ven_g = agrupar(vens, 5.0)
     div_g = agrupar(divs, 3.0)
-    return zmax, dict(rot=g_rot, ven=g_ven, div=g_div, grz=g_grz, mesh=g_mesh, taxa=g_chu), rot_g, ven_g, div_g, descartados
+    return zmax, dict(rot=g_rot, ven=g_ven, div=g_div, grz=g_grz, mesh=g_mesh, taxa=g_chu, alto=alto), rot_g, ven_g, div_g, descartados
 
 
 # ---------------------------------------------------------------- figuras
@@ -495,7 +503,7 @@ def eixo(fig, pos, lat0, lon0, raio_km):
     for nome, (la, lo, mapa) in CIDADES.items():
         if mapa and abs(la - lat0) < dla and abs(lo - lon0) < dlo:
             ax.plot(lo, la, "o", ms=3.5, mfc="k", mec="w", transform=ccrs.PlateCarree())
-            ax.text(lo + 0.025, la + 0.02, nome, fontsize=9, transform=ccrs.PlateCarree(),
+            ax.text(lo + 0.025, la + 0.02, nome, fontsize=9, transform=ccrs.PlateCarree(), zorder=9,
                     path_effects=[__import__("matplotlib.patheffects", fromlist=["x"]).withStroke(linewidth=2.5, foreground="w")])
     for rr in (50, 100, 150, 200):
         t = np.linspace(0, 2 * np.pi, 200)
@@ -549,7 +557,7 @@ def marcas(ax, lat0, lon0, rot_g, ven_g, div_g):
             ax.plot(lo, la, "^", ms=8, mfc="k", mec="w", transform=pc, zorder=7)
 
 
-def legenda(fig, extra=""):
+def legenda(fig, extra="", chuva=True):
     from matplotlib.lines import Line2D
     h = [Line2D([], [], ls="", marker="o", ms=13, mfc="none", mec="#e00000", mew=2, label="possível rotação"),
          Line2D([], [], ls="", marker="^", ms=7, mfc="k", mec="w", label="possíveis detritos junto da rotação"),
@@ -558,17 +566,17 @@ def legenda(fig, extra=""):
          Line2D([], [], color="k", lw=3, marker=">", ms=7, label="deslocamento em 30 min"),
          Line2D([], [], color="#0050ff", lw=1.6, label=f"vento ≥ {VEN_V:.0f} m/s (≥ {VEN_V*3.6:.0f} km/h) até 1 km do solo"),
          Line2D([], [], ls="", marker="X", ms=9, mfc="#ff8c00", mec="k", label="divergência forte (possível explosão descendente)")]
+    if not chuva:
+        h = [q for q in h if not q.get_label().startswith("chuva")]
     fig.legend(handles=h, loc="upper left", ncol=1, fontsize=9, frameon=False, bbox_to_anchor=(0.66, 0.86))
-    fig.text(0.665, 0.16, "Assinaturas POSSÍVEIS, calculadas automaticamente.\nNão é aviso. Avisos: Defesa Civil de SC.\n"
+    fig.text(0.665, 0.10, "Assinaturas POSSÍVEIS, calculadas automaticamente.\nNão é aviso. Avisos: Defesa Civil de SC.\n"
              + extra + "Dados: Defesa Civil de SC.\nUFSC (TCT nº 007/SDC/2025).", fontsize=8, color="#555", va="top")
 
 
 def setas(ax, lat0, lon0, sev):
     import cartopy.crs as ccrs
     pc = ccrs.PlateCarree()
-    for s_ in sev:
-        if s_["u"] is None or not (s_["cidades"] or s_["area"] >= 300):
-            continue
+    for s_ in sorted((q for q in sev if q["u"] is not None and (q["cidades"] or q["area"] >= 300)), key=lambda q: -q["area"])[:3]:
         x1, y1 = s_["x"] + s_["u"] * 1.8, s_["y"] + s_["v"] * 1.8      # 30 min
         lo0, la0 = ll(lat0, lon0, s_["x"], s_["y"])
         lo1, la1 = ll(lat0, lon0, x1, y1)
@@ -577,45 +585,53 @@ def setas(ax, lat0, lon0, sev):
                         arrowprops=dict(arrowstyle="-|>,head_width=0.5,head_length=0.9", color=cor, lw=lw), zorder=8)
 
 
-def texto_chegadas(sev, t):
-    linhas = []
+def texto_chegadas(sev, t, maximo=7):
+    """Uma lista só para todas as áreas severas: cada cidade aparece uma vez, com a chegada mais próxima."""
+    com = [q for q in sev if q["u"] is not None and q["cidades"]]
+    if not com:
+        return []
     extenso = ["norte", "norte-nordeste", "nordeste", "leste-nordeste", "leste", "leste-sudeste", "sudeste", "sul-sudeste",
                "sul", "sul-sudoeste", "sudoeste", "oeste-sudoeste", "oeste", "oeste-noroeste", "noroeste", "norte-noroeste"]
-    for s_ in sorted(sev, key=lambda s_: -s_["area"]):
-        if s_["u"] is None or not s_["cidades"]:
-            continue
-        vel = np.hypot(s_["u"], s_["v"])
-        rumo = extenso[int((np.degrees(np.arctan2(s_["u"], s_["v"])) % 360 + 11.25) // 22.5) % 16]
-        agora = [c for tm, c in s_["cidades"] if tm == 0 and not c.startswith("Aeroporto")]
-        prox = [(tm, c) for tm, c in s_["cidades"] if tm > 0 and not c.startswith("Aeroporto")][:5]
-        linhas.append(f"• Área severa indo para {rumo}, a {vel*3.6:.0f} km/h")
-        if agora:
-            linhas.append("   atingindo agora: " + ", ".join(agora))
-        for tm, c in prox:
-            linhas.append(f"   {c}: {(t - timedelta(hours=3) + timedelta(minutes=tm)):%H:%M} (em {tm} min)")
+    m = max(com, key=lambda q: q["area"])
+    rumo = extenso[int((np.degrees(np.arctan2(m["u"], m["v"])) % 360 + 11.25) // 22.5) % 16]
+    linhas = [f"• Área severa maior: para {rumo}, a {np.hypot(m['u'], m['v']) * 3.6:.0f} km/h"]
+    cedo = {}
+    for q in com:
+        for tm, c in q["cidades"]:
+            if not c.startswith("Aeroporto"):
+                cedo[c] = min(tm, cedo.get(c, tm))
+    agora = [c for c, tm in cedo.items() if tm == 0]
+    prox = sorted((tm, c) for c, tm in cedo.items() if tm > 0)
+    if agora:
+        linhas.append("• Área severa agora sobre: " + ", ".join(agora))
+    if prox:
+        linhas.append("• Chegada prevista, se mantiver velocidade e forma:")
+        linhas += [f"   {(t - timedelta(hours=3) + timedelta(minutes=tm)):%H:%M}  {c} (em {tm} min)" for tm, c in prox[:maximo]]
+        if len(prox) > maximo:
+            linhas.append(f"   e mais {len(prox) - maximo} em até {PREV_MIN} min")
     return linhas
 
 
 def lista(fig, lat0, lon0, rot_g, div_g, t, grz=None, chu1h=None, incompleta=False, sev=()):
-    linhas = texto_chegadas(sev, t)
-    if linhas:
-        linhas.append("   (chegada prevista se mantiver velocidade e forma)")
+    linhas = []
+    for g in sorted(rot_g, key=lambda g: -g["valor"])[:3]:
+        lo, la = ll(lat0, lon0, g["x"], g["y"])
+        linhas.append(f"• Possível rotação {onde(la, lo)}" + (", com possíveis detritos" if g["detritos"] >= 3 else "")
+                      + ("" if g["persistente"] else " (1º volume)"))
+    linhas += texto_chegadas(sev, t)
     for o in (obj_grade(grz, GRZ_MESH) if grz is not None else [])[:2]:
         lo, la = ll(lat0, lon0, o["x"], o["y"])
         linhas.append(f"• Granizo provável no chão {onde(la, lo)} (MESH até {o['valor']:.0f} mm)")
     for o in (obj_grade(chu1h, CHU_1H) if chu1h is not None else [])[:2]:
         lo, la = ll(lat0, lon0, o["x"], o["y"])
         linhas.append(f"• Chuva de até {o['valor']:.0f} mm na última hora {onde(la, lo)}" + (" (hora incompleta)" if incompleta else ""))
-    for g in sorted(rot_g, key=lambda g: -g["valor"]):
-        lo, la = ll(lat0, lon0, g["x"], g["y"])
-        linhas.append(f"• Possível rotação {onde(la, lo)}" + (" — com possíveis detritos" if g["detritos"] >= 3 else "")
-                      + ("" if g["persistente"] else " (1º volume)"))
-    for g in sorted(div_g, key=lambda g: -g["valor"])[:DIV_NMAX]:
+    for g in sorted(div_g, key=lambda g: -g["valor"])[:2]:
         lo, la = ll(lat0, lon0, g["x"], g["y"])
         linhas.append(f"• Divergência forte {onde(la, lo)}")
     import textwrap
     linhas = linhas or ["• Nenhuma assinatura de tempo severo."]
-    texto = "\n".join(textwrap.fill(q, 50, subsequent_indent="   ") for q in linhas)
+    texto = "\n".join(textwrap.fill(q, 50, subsequent_indent="   ") for q in linhas).split("\n")
+    texto = "\n".join(texto if len(texto) <= LISTA_MAX else texto[:LISTA_MAX - 1] + ["   ..."])
     fig.text(0.665, 0.66, "Neste volume:", fontsize=10, weight="bold", va="top")
     fig.text(0.665, 0.625, texto, fontsize=9, va="top", linespacing=1.4)
 
@@ -636,7 +652,7 @@ def figura(saida, t, lat0, lon0, zmax, gven, rot_g, ven_g, div_g, grz=None, chu1
     setas(ax, lat0, lon0, sev)
     cb = fig.add_axes([0.04, 0.065, 0.57, 0.015])
     plt.colorbar(im, cax=cb, orientation="horizontal").set_label("refletividade máxima na coluna (dBZ)", fontsize=9, labelpad=1)
-    legenda(fig)
+    legenda(fig, chuva=chu1h is not None)
     lista(fig, lat0, lon0, rot_g, div_g, t, grz, chu1h, incompleta, sev)
     fig.savefig(saida)
     plt.close(fig)
@@ -690,6 +706,26 @@ def figura_rastro(saida, t, lat0, lon0, rastro, hist):
 
 
 # ---------------------------------------------------------------- principal
+LISTA_MAX = 20         # linhas que cabem ao lado do mapa
+INTERVALO_MAX = 13.0   # min: se o volume anterior é mais antigo que isso, não se calcula deslocamento nem persistência
+
+
+def quadro(arqs, t, estado=None, png=None):
+    """Analisa um volume e, se `png` for dado, desenha o quadro da página: só o que o radar vê agora e a chegada prevista,
+    sem acumulados. `estado` é o que esta função devolveu para o volume anterior."""
+    if estado and not 0 < (t - estado["t"]).total_seconds() / 60 <= INTERVALO_MAX:
+        estado = None
+    lat0, lon0, fatias = ler(arqs)
+    alt0 = ler_volume_rainbow(arqs["dBZ"])["alt0"] / 1000.0
+    zmax, rastro, rot_g, ven_g, div_g, _ = analisar(fatias, estado["rot"] if estado else [], alt0)
+    if png is not None:
+        lab, n = areas_severas(rastro, rot_g, div_g, zmax)
+        dt = (t - estado["t"]).total_seconds() / 60 if estado else None
+        sev = chegadas(lab, n, estado["z"] if estado else None, zmax, dt, lat0, lon0)
+        figura(png, t, lat0, lon0, zmax, rastro["ven"], rot_g, ven_g, div_g, rastro["grz"], sev=sev)
+    return dict(t=t, z=zmax, rot=rot_g)
+
+
 def main():
     pasta, saida = Path(sys.argv[1]), Path(sys.argv[2])
     saida.mkdir(parents=True, exist_ok=True)
