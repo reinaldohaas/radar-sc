@@ -4,7 +4,7 @@
 
 Relatório técnico no âmbito do Termo de Cooperação Técnica nº 007/SDC/2025 entre a Secretaria de Estado da Proteção e Defesa Civil (SDC) e a Universidade Federal de Santa Catarina (UFSC). Complementa o diagnóstico do radar de Chapecó (`RELATORIO_CHAPECO.md`, 10/12/2026).
 
-Versão 1, 11/12/2026. **Documento de proposta para discussão.** Nenhuma das sugestões foi testada no radar. As que mudam a configuração do equipamento dependem da equipe de operação e, em alguns casos, do fabricante.
+Versão 1, 11/12/2026; seção 1 corrigida em 15/12/2026. **Documento de proposta para discussão.** Nenhuma das sugestões foi testada no radar. As que mudam a configuração do equipamento dependem da equipe de operação e, em alguns casos, do fabricante.
 
 ## Resumo
 
@@ -12,7 +12,7 @@ O diagnóstico de 10/12 mostrou que o radar de Chapecó está em bom estado. As 
 
 | # | Melhoria | Por quê | Quem | Custo | Prioridade |
 |---|---|---|---|---|---|
-| 1 | Guardar os volumes por pelo menos 60 dias | O FTP guarda ~3 dias. Os volumes de 20/11/2026 foram apagados antes do pedido de análise | SDC (TI) | ~270 GB em disco | alta |
+| 1 | Manter os volumes no FTP por pelo menos 60 dias | O FTP mantém ~3 dias. Depois disso, os volumes continuam no acervo interno da SDC, mas é preciso pedi-los | SDC (TI) | ~270 GB em disco | média |
 | 2 | Mapa de clutter no lugar do filtro em todo o alcance | O filtro retira parte da chuva com velocidade radial perto de zero | operação; UFSC calcula e confere | sem custo | média |
 | 3 | Duas PRF (800/600 Hz) a 5,1° e 6,4° | Essas elevações têm o menor Nyquist (20,8 m/s), e houve dobramento em 04/11 | operação | sem custo | média |
 | 4 | Calibração do ZDR por varredura vertical, para cada largura de pulso | Diferença de ~0,2 dB entre pulsos; desvio absoluto incerto | operação / fabricante | sem custo | média-baixa |
@@ -20,13 +20,15 @@ O diagnóstico de 10/12 mostrou que o radar de Chapecó está em bom estado. As 
 | 6 | Novo produto para a página (BBB), no lugar do GIF | Mostrar assinaturas de tempo severo, deslocamento e chegada prevista, não só a refletividade | UFSC | sem custo | média |
 | 7 | Validação com pluviômetros e relatos de dano | Calibrar a chuva estimada e os limiares do produto | UFSC, Defesa Civil, INMET, Epagri | sem custo | média |
 
-## 1. Retenção dos dados
+## 1. Permanência dos volumes no FTP
 
-**Situação.** O FTP da SDC apaga os volumes depois de cerca de 3 dias. A página radar-sc guarda apenas imagens PNG da elevação de 0,5°.
+**Situação.** Os volumes ficam disponíveis no FTP da SDC por cerca de 3 dias. Segundo informação da SDC de 15/12/2026, os dados brutos dos radares continuam guardados em acervo interno e podem ser solicitados. A página radar-sc guarda apenas imagens PNG da elevação de 0,5°.
 
-**Consequência.** No vendaval de 20/11/2026 em Chapecó, com rajada de 38,5 m/s (138,6 km/h) na estação do INMET e indícios de microexplosão em Linha Baronesa da Limeira (Relatório Técnico nº 1026/2026 da Defesa Civil de Chapecó), os volumes já tinham sido apagados quando o pedido de análise foi feito. Restam imagens prontas: as de 0,5° da página radar-sc, de 06:18 às 14:12 UTC, anteriores à tempestade, que passou por volta das 15 UTC; e as do site radarsc da Defesa Civil (CAPPI de 2 km, CAPPI de 3 km e PPI, a cada 6 min), que cobrem a passagem. Essas imagens mostram a refletividade, mas não têm a velocidade radial nem todas as elevações. Por isso não é possível verificar se houve BWER ou rotação nesse dia.
+**Consequência.** No vendaval de 20/11/2026 em Chapecó, com rajada de 38,5 m/s (138,6 km/h) na estação do INMET e indícios de microexplosão em Linha Baronesa da Limeira (Relatório Técnico nº 1026/2026 da Defesa Civil de Chapecó), os volumes já não estavam no FTP quando a análise começou. A SDC confirmou que eles estão preservados e está separando os arquivos para envio à UFSC. Enquanto isso, a análise usa imagens prontas: as de 0,5° da página radar-sc, de 06:18 às 14:12 UTC, anteriores à tempestade, que passou por volta das 15 UTC; e as do site radarsc da Defesa Civil (CAPPI de 2 km, CAPPI de 3 km e PPI, a cada 6 min), que cobrem a passagem. Essas imagens mostram a refletividade, mas não têm a velocidade radial nem todas as elevações. Por isso, a verificação de BWER e de rotação nesse dia depende dos volumes.
 
-**Proposta.** Guardar todos os volumes por pelo menos 60 dias e, por tempo indeterminado, os dias com ocorrência registrada no S2iD.
+**Correção.** A versão de 11/12/2026 deste relatório dizia que os volumes de 20/11 tinham sido apagados. Isso estava errado: eles só tinham saído do FTP.
+
+**Proposta.** Manter todos os volumes no FTP por pelo menos 60 dias, para agilizar a análise de eventos e os testes dos produtos, sem um pedido a cada caso.
 
 | Item | Valor |
 |---|---|
@@ -100,7 +102,7 @@ Uma lista ao lado do mapa descreve as assinaturas em texto, com a localização 
 **Uso.** O produto mostra assinaturas **possíveis**, calculadas automaticamente. Não é aviso; os avisos continuam com a Defesa Civil.
 
 **Próximos passos.**
-1. Testar o produto com outros eventos, o que depende da retenção da seção 1.
+1. Testar o produto com outros eventos, o que depende do acesso aos volumes (seção 1).
 2. Incluir um teste combinado por tempestade (forma de linha ou de eco em arco, BWER, gancho, rotação em níveis médios e baixos, CC baixo), para indicar se a ameaça principal é vento em linha reta, tornado de linha ou supercélula.
 3. Calcular o deslocamento por trechos de ~30 km ao longo das linhas.
 4. Gerar um resumo diário com os rastros de vento e granizo e a chuva acumulada, para anexar aos relatórios técnicos.
