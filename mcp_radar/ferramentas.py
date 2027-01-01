@@ -21,7 +21,7 @@ from .radar import polarimetria as POL
 from .radar.leitor import listar_volumes, volume
 from .radar.movimento import MUNICIPIOS_PADRAO, combinar, deslocamento
 from .radar import rastro as RAS
-from .radar.velocidade import DV_MAX, FUNDO_FRENTE, VMAX_FISICO, campos_volume, perfil_area
+from .radar.velocidade import DV_MAX, FRACAO_MAX_RETIRADA, FUNDO_FRENTE, VMAX_FISICO, campos_volume, perfil_area
 from . import matriz as MAT
 
 warnings.simplefilter("ignore", RuntimeWarning)
@@ -54,10 +54,16 @@ def _evento(caminho: str):
     return ler_evento(caminho)
 
 
-@lru_cache(maxsize=8)
 def _indice(caminho: str):
+    """Volumes da pasta; relê quando a pasta muda, para que um volume novo apareça em tempo quase real."""
     ev = _evento(caminho)
-    return listar_volumes(ev.caminho(ev.secao("radar")["pasta"]))
+    pasta = ev.caminho(ev.secao("radar")["pasta"])
+    return _indice_em(str(pasta), pasta.stat().st_mtime_ns)
+
+
+@lru_cache(maxsize=8)
+def _indice_em(pasta: str, _mudanca: int):
+    return listar_volumes(pasta)
 
 
 def _hora(ev, texto: str) -> datetime:
@@ -97,11 +103,14 @@ def _ponto(caminho, x_km, y_km, lat, lon, raio_km):
     return float(x), float(y), float(raio_km or 10.0), fonte
 
 
-@lru_cache(maxsize=48)
 def _refletividade(caminho: str, t: datetime, alcance: float):
+    return _refletividade_de(caminho, t, alcance, tuple(sorted(_indice(caminho)[t].items())))
+
+
+@lru_cache(maxsize=48)
+def _refletividade_de(caminho: str, t: datetime, alcance: float, arquivos: tuple):
     ev = _evento(caminho)
-    arquivos = _indice(caminho)[t]
-    vol = volume(arquivos, ("dBZ", "V", "RhoHV", "ZDR", "dBuZ"))
+    vol = volume(dict(arquivos), ("dBZ", "V", "RhoHV", "ZDR", "dBuZ"))
     fz = vol["fatias"]["dBZ"]
     gx, gy = G.grade(alcance, 1.0)
     C, amostrado = G.cappi(fz, NIVEIS, gx, gy)
@@ -110,8 +119,12 @@ def _refletividade(caminho: str, t: datetime, alcance: float):
     return vol, gx, gy, C, amostrado, zmax, alt0
 
 
-@lru_cache(maxsize=6)
 def _campos(caminho: str, t: datetime, nelev: int, alcance: float):
+    return _campos_de(caminho, t, nelev, alcance, tuple(sorted(_indice(caminho)[t].items())))
+
+
+@lru_cache(maxsize=6)
+def _campos_de(caminho: str, t: datetime, nelev: int, alcance: float, _arquivos: tuple):
     vol = _refletividade(caminho, t, alcance)[0]
     return campos_volume(vol["fatias"]["V"], vol["fatias"]["dBZ"], nelev=nelev, rmax=alcance)
 
@@ -202,9 +215,6 @@ def refletividade_e_topos(evento: str, hora_utc: str, x_km=None, y_km=None, lat=
     return _limpo(out)
 
 
-FRACAO_MAX_RETIRADA = 0.5  # acima disso o teste da emenda não decide
-
-
 def cisalhamento_azimutal(evento: str, hora_utc: str, x_km=None, y_km=None, lat=None, lon=None, raio_km=None,
                           meia_janela_km=1.0, elevacoes=14, alcance_km=100.0) -> dict:
     """Maior cisalhamento ciclônico na área por elevação, com e sem os gates das emendas da dobra; camadas 0–2 e 3–6 km."""
@@ -280,9 +290,12 @@ def colunas_de_giro(evento: str, hora_utc: str, x_km=None, y_km=None, lat=None, 
     out.update({"volume_anterior_utc": t0, "movimento_eco_m_s": _mov_json(mov),
                 "colunas": perto, "candidatos_por_elevacao": candidatos,
                 "descartados_pela_emenda": sum(1 for g in candidatos if g["emenda"]),
+                "inconclusivos_pela_emenda": sum(1 for g in candidatos if g["emenda_inconclusiva"]),
                 "testes": {"limiar": f"{M.LIMIAR_GIRO*1e3:.0f}e-3 s-1, Z >= {M.ZMIN_GIRO:.0f} dBZ, até {M.HMAX_GIRO} km acima do radar, "
                                      f"{M.RMIN:.0f}–{M.RMAX:.0f} km do radar",
-                           "emenda": "candidato descartado se o cisalhamento sem os gates da emenda cai abaixo de 0,75 × limiar",
+                           "emenda": "candidato descartado se o cisalhamento sem os gates da emenda cai abaixo de 0,75 × limiar; "
+                                     f"se mais de {FRACAO_MAX_RETIRADA:.0%} dos gates a até 1 km do máximo foram retirados, é INCONCLUSIVO: "
+                                     "não forma coluna, e a falta de coluna ali não é evidência contra rotação",
                            "fisico": f"gates com |V| > {VMAX_FISICO:.0f} m/s e pares com |ΔV| > {DV_MAX:.0f} m/s descartados antes de derivar",
                            "coluna": "candidatos em elevações vizinhas a até 2 km entre si",
                            "persistencia": "coluna (>= 2 elevações) a até 6 km da posição prevista no volume anterior",

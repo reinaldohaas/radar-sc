@@ -22,3 +22,10 @@ kml/*.esp
 # MCP (mcp_radar): saídas e cache do GOES gerados pelos eventos
 eventos/saida_*/
 cache_goes/
+
+# pacote Python
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+__pycache__/

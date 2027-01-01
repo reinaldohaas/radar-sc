@@ -121,6 +121,8 @@ def raios(t0: datetime, t1: datetime, lat: float, lon: float, raio_km: float, ca
         horas = sorted({(t0 + timedelta(hours=k)).replace(minute=0, second=0) for k in range(int((t1 - t0).total_seconds() // 3600) + 2)})
         lista = [u for h in horas for u in fs.ls(_caminho("GLM-L2-LCFA", h))
                  if t0 - timedelta(minutes=12) <= _hora_arquivo(u.rsplit("/", 1)[1]) < t1 + timedelta(minutes=1)]
+        if not lista:
+            raise FileNotFoundError(f"sem arquivos do GLM entre {t0} e {t1} UTC")
         kx = 111.32 * math.cos(math.radians(lat))
 
         def um(u):
@@ -130,8 +132,8 @@ def raios(t0: datetime, t1: datetime, lat: float, lon: float, raio_km: float, ca
                     break
                 except Exception:
                     b = None
-            if b is None:
-                return np.zeros((0, 2))
+            if b is None:                       # ausência de medida, não ausência de raios
+                return None
             with h5py.File(io.BytesIO(b), "r") as h:
                 la, lo = _dec(h["flash_lat"]), _dec(h["flash_lon"])
             s = (_hora_arquivo(u.rsplit("/", 1)[1]) - t0).total_seconds()
@@ -139,7 +141,11 @@ def raios(t0: datetime, t1: datetime, lat: float, lon: float, raio_km: float, ca
             return np.c_[np.full(k.sum(), s), np.hypot((lo[k] - lon) * kx, (la[k] - lat) * 111.132)]
 
         with ThreadPoolExecutor(12) as ex:
-            G = np.vstack([np.zeros((0, 2))] + list(ex.map(um, lista)))
+            partes = list(ex.map(um, lista))
+        falhas = sum(p is None for p in partes)
+        if falhas:
+            raise OSError(f"{falhas} de {len(lista)} arquivos do GLM não lidos: a taxa de raios sairia subestimada; tente de novo")
+        G = np.vstack([np.zeros((0, 2))] + partes)
         np.save(arq, G)
     G = np.load(arq)
     minutos = np.arange(-12, int((t1 - t0).total_seconds() // 60) + 1)
@@ -164,7 +170,7 @@ def salto_de_raios(minutos, taxa, limiar_taxa=10.0):
     d = np.diff(m2)
     out = []
     for k in range(6, len(d)):
-        sig = np.std(d[k - 6:k - 1])
+        sig = np.std(d[k - 5:k])
         if m2[k + 1] >= limiar_taxa and sig > 0 and d[k] > 2 * sig and t2[k + 1] >= 0:
             out.append(int(t2[k + 1]))
     return out

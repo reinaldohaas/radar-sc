@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "radar-sc: physics-guided radar and satellite diagnostics of severe convective wind through the Model Context Protocol"
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/reinaldohaas/radar-sc"
+authors:
+  - family-names: Haas
+    given-names: Reinaldo
+    orcid: "https://orcid.org/0000-0002-3435-0477"
+    affiliation: "Universidade Federal de Santa Catarina"
+# doi and date-released: to be added by the author at release time

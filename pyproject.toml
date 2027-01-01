@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "radar-sc"
+version = "0.1.0"
+description = "Physics-guided radar and satellite diagnostics of severe convective wind, served to language models through the Model Context Protocol"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Reinaldo Haas"}]
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "scipy>=1.11", "matplotlib>=3.8", "mcp>=2"]
+keywords = ["weather radar", "severe weather", "Model Context Protocol", "GOES", "nowcasting"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Atmospheric Science",
+]
+
+[project.optional-dependencies]
+satellite = ["s3fs", "h5py", "pyproj"]
+test = ["pytest>=8", "h5py"]
+
+[project.scripts]
+radar-sc-mcp = "mcp_radar.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/reinaldohaas/radar-sc"
+Issues = "https://github.com/reinaldohaas/radar-sc/issues"
+
+[tool.setuptools.packages.find]
+include = ["mcp_radar*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore:All-NaN slice encountered:RuntimeWarning"]

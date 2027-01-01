@@ -7,10 +7,10 @@ cone de silêncio, alcance de validade do MESH, persistência). A interpretaçã
 
 ## Instalação
 
-O SDK do MCP é uma dependência opcional (não está no `pyproject.toml`):
+Na pasta do repositório:
 
 ```powershell
-pip install "mcp>=2" s3fs h5py pyproj
+pip install ".[satellite]"
 ```
 
 `s3fs`, `h5py` e `pyproj` só são necessários para as ferramentas do GOES-19 (bucket público `noaa-goes19`, sem credencial).
@@ -51,7 +51,8 @@ versionados. Os recortes do GOES vão para `<saida>/cache_goes`.
 
 ## Limitações conhecidas
 
-- **Medida do arco (`estruturas_lineares`): não use ainda.** A ferramenta escolhe o maior eco ≥ 40 dBZ a até 60 km do ponto,
-  que pode não ser o eco que passou sobre ele. O comprimento, a flecha e o campo `forma_de_arco` podem, então, descrever outra
-  tempestade. A correção ainda não foi aplicada.
-- `colunas_de_giro` ainda descarta candidatos pela emenda da dobra sem a regra do "inconclusivo".
+- `colunas_de_giro` procura giro intenso e compacto (20 × 10⁻³ s⁻¹ em 2 km). Um mesociclone largo, por exemplo 20 m/s com
+  raio de 2,5 km, dá 8 × 10⁻³ s⁻¹ e não aparece ali. Leia `cisalhamento_azimutal` antes de dizer que não há mesociclone.
+- O movimento do eco vem da correlação da refletividade. Em chuva extensa, que enche o alcance do radar, a borda fixa da
+  cobertura pode puxar o movimento para zero.
+- O sinal do cisalhamento ciclônico vale para o Hemisfério Sul, e o leitor aceita só Rainbow5.
