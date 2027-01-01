@@ -112,7 +112,7 @@ def altura_feixe_km(r_km, ele_deg):
     return r_km * np.sin(np.radians(ele_deg)) + r_km ** 2 / (2 * R_EFETIVO_KM)
 
 
-MODELO = '''# Arquivo de um evento para o roteiro-vento. Caminhos relativos partem desta pasta.
+MODELO = '''# Arquivo de um evento para o radar-sc. Caminhos relativos partem desta pasta.
 # Horários em UTC; o relatório converte para a hora local com fuso_horas.
 
 [evento]

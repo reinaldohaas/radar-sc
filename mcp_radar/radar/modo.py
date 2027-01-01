@@ -9,7 +9,7 @@ from scipy import ndimage
 
 from ..evento import altura_feixe_km
 from . import granizo as G
-from .velocidade import FUNDO_FRENTE, cisalhamento
+from .velocidade import FRACAO_MAX_RETIRADA, FUNDO_FRENTE, cisalhamento
 
 LIMIAR_GIRO = 2 * FUNDO_FRENTE   # 20e-3 s-1 com meia janela de 1 km = 40 m/s de diferença em 2 km
 ZMIN_GIRO = 35.0
@@ -19,8 +19,9 @@ RMIN, RMAX = 5.0, 120.0
 
 def giros_elevacao(c, meia_janela_km=1.0):
     """Objetos de cisalhamento ciclônico numa elevação, com os testes da emenda e do alongamento radial."""
-    C = cisalhamento(c["U"], c["r"], meia_janela_km)
-    Cm = cisalhamento(np.where(c["emendas"], np.nan, c["U"]), c["r"], meia_janela_km)
+    daz = c.get("passo_az", 1.0)
+    C = cisalhamento(c["U"], c["r"], meia_janela_km, passo_az=daz)
+    Cm = cisalhamento(np.where(c["emendas"], np.nan, c["U"]), c["r"], meia_janela_km, passo_az=daz)
     R = np.hypot(c["x"], c["y"])
     ok = (C >= LIMIAR_GIRO) & (R >= RMIN) & (R <= RMAX) & (c["h"] <= HMAX_GIRO)
     if c["Z"] is not None:
@@ -34,11 +35,16 @@ def giros_elevacao(c, meia_janela_km=1.0):
         i = np.unravel_index(np.argmax(np.where(m, C, -np.inf)), C.shape)
         viz = m | ndimage.binary_dilation(m, iterations=1)
         sobrevive = float(np.max(np.where(viz & ~c["emendas"], Cm, 0)))
+        cai = sobrevive < 0.75 * LIMIAR_GIRO
+        # mesma regra de cisalhamento_azimutal: se quase tudo junto do máximo foi retirado, o teste não decide
+        junto = np.hypot(c["x"] - c["x"][i], c["y"] - c["y"][i]) < 1.0
+        inconclusiva = bool(cai and c["emendas"][junto].mean() > FRACAO_MAX_RETIRADA)
         xs, ys = c["x"][m], c["y"][m]
         alongado, ang = _alongamento(xs, ys)
         out.append(dict(ele=c["ele"], x=float(c["x"][i]), y=float(c["y"][i]), h=float(c["h"][i]), r=float(R[i]),
                         valor=float(C[i]), dv=float(C[i] * 2000 * meia_janela_km), gates=int(m.sum()),
-                        emenda=bool(sobrevive < 0.75 * LIMIAR_GIRO), alongado_radial=bool(alongado), angulo=ang, escala_km=2 * meia_janela_km))
+                        emenda=bool(cai and not inconclusiva), emenda_inconclusiva=inconclusiva,
+                        alongado_radial=bool(alongado), angulo=ang, escala_km=2 * meia_janela_km))
     return out
 
 
@@ -58,7 +64,7 @@ def _alongamento(xs, ys):
 
 def colunas(giros_por_elev, raio_km=2.0, ele_max=19.5, alt_radar_km=0.822):
     """Junta candidatos de elevações vizinhas a menos de raio_km. Devolve colunas com os testes."""
-    validos = [[g for g in gs if not g["emenda"]] for gs in giros_por_elev]
+    validos = [[g for g in gs if not g["emenda"] and not g["emenda_inconclusiva"]] for gs in giros_por_elev]
     usados, cols = set(), []
     for e, gs in enumerate(validos):
         for a, g in enumerate(gs):

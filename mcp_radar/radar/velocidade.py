@@ -13,6 +13,7 @@ from .leitor import Fatia, xy_polar
 
 FUNDO_FRENTE = 10e-3   # cisalhamento típico ao longo de uma frente de rajada (s-1)
 VMAX_FISICO = 80.0     # m/s: acima disso a velocidade radial é dobra mal corrigida, não vento
+FRACAO_MAX_RETIRADA = 0.5   # se o teste da emenda retira mais que isso junto do máximo, ele não decide
 DV_MAX = 100.0         # m/s: maior diferença de velocidade aceita entre os dois lados da janela (tornado EF4 ~ 90 m/s)
 
 
@@ -104,12 +105,13 @@ def campos_volume(fatias_v: list[Fatia], fatias_z: list[Fatia] | None, nelev=Non
     for i, f in enumerate(fatias_v[:nelev]):
         U, x, y, r = desdobrar(f, uv, rmax)
         Z = None
-        if fatias_z is not None and i < len(fatias_z):
-            Z = fatias_z[i].dado[:, :len(r)]
-            if Z.shape != U.shape:
-                Z = None
+        if fatias_z:                                     # mesma elevação, não o mesmo índice
+            fz = min(fatias_z, key=lambda q: abs(q.ele - f.ele))
+            if abs(fz.ele - f.ele) <= 0.2 and fz.dado[:, :len(r)].shape == U.shape:
+                Z = fz.dado[:, :len(r)]
         out.append({"ele": f.ele, "U": U, "x": x, "y": y, "r": r, "h": altura_feixe_km(r, f.ele)[None, :] * np.ones_like(U),
-                    "Z": Z, "emendas": mascara_emendas(f, len(r)), "vn": f.vn, "tempo": f.tempo, "uv": uv})
+                    "Z": Z, "emendas": mascara_emendas(f, len(r)), "vn": f.vn, "tempo": f.tempo, "uv": uv,
+                    "passo_az": float(np.median(np.diff(f.az)))})
     return out
 
 
@@ -118,7 +120,7 @@ def perfil_area(campos, x0, y0, raio, meia_janela_km=1.0, zmin=15.0, sem_emendas
     saida = []
     for c in campos:
         U = np.where(c["emendas"], np.nan, c["U"]) if sem_emendas else c["U"]
-        C = cisalhamento(U, c["r"], meia_janela_km)
+        C = cisalhamento(U, c["r"], meia_janela_km, passo_az=c.get("passo_az", 1.0))
         k = np.hypot(c["x"] - x0, c["y"] - y0) < raio
         if c["Z"] is not None:
             k &= np.nan_to_num(c["Z"], nan=-99) >= zmin

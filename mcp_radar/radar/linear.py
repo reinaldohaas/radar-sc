@@ -26,53 +26,70 @@ def _eixos(xs, ys, mov=None):
     return frente, ao_longo, float(np.sqrt(w[1] / max(w[0], 1e-9))), fonte
 
 
-def arco(zmax, gx, gy, mov=None, limiar_dbz=40.0, perto=None, raio_km=60.0):
-    """Flecha do eco em arco: quanto a borda dianteira do objeto >= limiar se projeta para frente da corda entre as pontas.
+def arco(zmax, gx, gy, mov=None, limiar_dbz=45.0, perto=None, raio_km=30.0, trecho_km=100.0, passo_km=5.0, area_min_km2=100.0):
+    """Flecha do eco em arco: quanto a borda dianteira da linha se projeta à frente da corda entre as pontas do trecho.
 
-    Flecha/corda >= 0,1 com comprimento >= 50 km é tomado como arco (forma de bow echo). A forma descarta a supercélula
-    isolada, mas não separa tornado de QLCS, vento em linha reta e gustnado.
+    O eco medido é o objeto >= limiar mais próximo do ponto, depois de cortar ligações de 1–2 km entre objetos, e não o
+    maior da área. A borda dianteira é seguida no sentido do movimento do eco, a cada passo_km, num trecho de até
+    trecho_km centrado no ponto; posições no limite do alcance do radar ficam fora.
+
+    Flecha/corda >= 0,1 com corda >= 50 km é tomado como arco. Com trecho menor, falha na borda ou movimento instável,
+    forma_de_arco vale None (inconclusivo). A forma descarta a supercélula isolada, mas não separa tornado de QLCS,
+    vento em linha reta e gustnado.
     """
-    m = np.nan_to_num(zmax, nan=-99) >= limiar_dbz
+    passo = float(gx[0, 1] - gx[0, 0])
+    alcance = float(np.max(gx))
+    m = ndimage.binary_opening(np.nan_to_num(zmax, nan=-99) >= limiar_dbz, np.ones((3, 3), bool))
     rot, n = ndimage.label(m)
-    if n == 0:
-        return {"encontrado": False, "motivo": f"sem eco >= {limiar_dbz:.0f} dBZ"}
-    tam = ndimage.sum(m, rot, range(1, n + 1))
-    if perto is not None:
-        d = [np.hypot(gx[rot == k] - perto[0], gy[rot == k] - perto[1]).min() for k in range(1, n + 1)]
-        cand = [k for k in range(1, n + 1) if d[k - 1] <= raio_km]
-        if not cand:
-            return {"encontrado": False, "motivo": f"nenhum eco >= {limiar_dbz:.0f} dBZ a até {raio_km:.0f} km do ponto"}
-        k = max(cand, key=lambda q: tam[q - 1])
+    tam = ndimage.sum(m, rot, range(1, n + 1)) * passo ** 2 if n else []
+    grandes = [k for k in range(1, n + 1) if tam[k - 1] >= area_min_km2]
+    if not grandes:
+        return {"encontrado": False, "motivo": f"sem eco contínuo >= {limiar_dbz:.0f} dBZ com {area_min_km2:.0f} km² ou mais"}
+    if perto is None:
+        k = max(grandes, key=lambda q: tam[q - 1])
     else:
-        k = int(np.argmax(tam)) + 1
+        d = {q: float(np.hypot(gx[rot == q] - perto[0], gy[rot == q] - perto[1]).min()) for q in grandes}
+        k = min(d, key=d.get)
+        if d[k] > raio_km:
+            return {"encontrado": False, "distancia_km": round(d[k], 1),
+                    "motivo": f"a linha mais próxima está a {d[k]:.0f} km do ponto (limite de {raio_km:.0f} km)"}
     obj = rot == k
     xs, ys = gx[obj], gy[obj]
     frente, ao_longo, razao, fonte = _eixos(xs, ys, mov)
-    s = (xs - xs.mean()) * ao_longo[0] + (ys - ys.mean()) * ao_longo[1]
-    q = (xs - xs.mean()) * frente[0] + (ys - ys.mean()) * frente[1]
-    s0, s1 = np.percentile(s, [5, 95])
-    caixas = np.linspace(s0, s1, 21)
+    if fonte == "movimento do eco":
+        frente = np.array(mov[:2]) / np.hypot(*mov[:2])
+        ao_longo = np.array([-frente[1], frente[0]])
+    ref = np.array(perto if perto is not None else (xs.mean(), ys.mean()), float)
+    s = (xs - ref[0]) * ao_longo[0] + (ys - ref[1]) * ao_longo[1]
+    q = (xs - ref[0]) * frente[0] + (ys - ref[1]) * frente[1]
     borda = []
-    for a, b in zip(caixas[:-1], caixas[1:]):
-        k2 = (s >= a) & (s < b)
-        if k2.sum() >= 2:
-            borda.append(((a + b) / 2, float(q[k2].max())))
+    for a in np.arange(-trecho_km / 2, trecho_km / 2, passo_km):
+        c = (s >= a) & (s < a + passo_km)
+        if c.sum() < 2:
+            continue
+        i = np.flatnonzero(c)[np.argmax(q[c])]
+        if max(abs(xs[i]), abs(ys[i])) < alcance - 3:
+            borda.append((a + passo_km / 2, float(q[i])))
     if len(borda) < 6:
-        return {"encontrado": False, "motivo": "objeto curto demais para medir a borda dianteira"}
+        return {"encontrado": False, "motivo": "trecho curto demais para medir a borda dianteira"}
     B = np.array(borda)
+    continuo = bool(np.all(np.diff(B[:, 0]) <= passo_km * 1.01))
     corda = float(B[-1, 0] - B[0, 0])
-    linha = B[0, 1] + (B[:, 0] - B[0, 0]) * (B[-1, 1] - B[0, 1]) / max(corda, 1e-6)
-    flecha = float((B[:, 1] - linha).max())
+    linha = B[0, 1] + (B[:, 0] - B[0, 0]) * (B[-1, 1] - B[0, 1]) / corda
     i = int(np.argmax(B[:, 1] - linha))
-    ponta = (xs.mean() + B[i, 0] * ao_longo[0] + B[i, 1] * frente[0], ys.mean() + B[i, 0] * ao_longo[1] + B[i, 1] * frente[1])
-    e_arco = bool(corda >= 50 and flecha / corda >= 0.1 and fonte == "movimento do eco")
+    flecha = float(B[i, 1] - linha[i])
+    ponta = ref + B[i, 0] * ao_longo + B[i, 1] * frente
+    estavel = not (mov is not None and len(mov) > 3 and not mov[3].get("estavel", True))
+    decide = corda >= 50 and continuo and fonte == "movimento do eco" and estavel
     return {"encontrado": True, "comprimento_km": round(corda, 1), "flecha_km": round(flecha, 1),
-            "flecha_sobre_corda": round(flecha / max(corda, 1e-6), 2), "razao_eixos": round(razao, 1),
-            "area_km2": int(obj.sum()), "ponta_do_arco_km": [round(float(ponta[0]), 1), round(float(ponta[1]), 1)],
-            "forma_de_arco": e_arco,
-            "testes": {"criterio": "corda >= 50 km e flecha/corda >= 0,1 na borda dianteira do eco >= %.0f dBZ" % limiar_dbz,
+            "flecha_sobre_corda": round(flecha / corda, 2), "razao_eixos": round(razao, 1),
+            "area_km2": int(obj.sum() * passo ** 2), "ponta_do_arco_km": [round(float(ponta[0]), 1), round(float(ponta[1]), 1)],
+            "trecho_continuo": continuo, "forma_de_arco": bool(flecha / corda >= 0.1) if decide else None,
+            "testes": {"objeto": f"eco >= {limiar_dbz:.0f} dBZ mais próximo do ponto, após cortar ligações de 1–2 km; não é o maior da área",
+                       "criterio": f"corda >= 50 km e flecha/corda >= 0,1 na borda dianteira, trecho de até {trecho_km:.0f} km centrado no ponto",
                        "sentido_da_frente": fonte,
-                       "observacao": "sem o movimento do eco não se sabe qual borda é a dianteira; a forma não é afirmada"},
+                       "inconclusivo": "forma_de_arco = null se a corda é menor que 50 km, se há falha na borda ou se o movimento "
+                                       "do eco é desconhecido ou instável"},
             "leitura": "forma de arco descarta a supercélula isolada; é neutra entre QLCS, vento em linha reta e gustnado"}
 
 
@@ -134,7 +151,7 @@ def frente_rajada(c, mov=None, limiar_conv=4e-3, meia_janela_km=1.0, comprimento
         ok &= np.isfinite(c["Z"])
     rot, n = ndimage.label(ok)
     linhas = []
-    C = cisalhamento(U, r, meia_janela_km)
+    C = cisalhamento(U, r, meia_janela_km, passo_az=c.get("passo_az", 1.0))
     for j in range(1, n + 1):
         mm = rot == j
         xs, ys = x[mm], y[mm]

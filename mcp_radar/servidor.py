@@ -1,4 +1,4 @@
-"""Servidor MCP do roteiro-vento: ferramentas que devolvem valores medidos com os testes que cada valor passou.
+"""Servidor MCP do radar-sc: ferramentas que devolvem valores medidos com os testes que cada valor passou.
 
 Rodar:  python -m mcp_radar            (stdio, para um cliente MCP)
         python -m mcp_radar --listar   (lista as ferramentas e sai)
@@ -14,7 +14,7 @@ from . import ferramentas as F
 from .prompt import PROMPT
 
 servidor = MCPServer(
-    "roteiro-vento",
+    "radar-sc",
     instructions="Diagnóstico de dano por vento com um radar polarimétrico e o GOES-19. "
                  "As ferramentas só medem; cada valor vem com o teste que passou. Use o prompt diagnostico_tempestade.",
 )
